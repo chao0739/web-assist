@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "web-assist": {
+      "command": "node",
+      "args": ["dist/mcp.js", "--headless"],
+      "cwd": ".",
+      "timeout": 180000
+    }
+  }
+}

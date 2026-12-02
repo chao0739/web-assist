@@ -1,6 +1,22 @@
 # 在各个 agent 里接入 web-assist
 
-## 三种启动方式（下面每个 agent 的配置里任选一种）
+## 最简单：在本仓库里打开，不用改任何配置
+仓库里已经放好了各个 agent 的「项目级」MCP 配置。只要先在项目里运行一次 `npm install`（会自动编译），
+然后用 agent 打开这个文件夹，它就会找到 `web-assist` 服务。出于安全考虑，第一次打开时 agent 会问你是否信任这个文件夹或批准这个服务，同意一次即可。
+
+| Agent | 仓库里的文件 | 第一次打开时 |
+|---|---|---|
+| Claude Code | `.mcp.json`（规则从 `CLAUDE.md` → `AGENTS.md` 读取） | 批准项目 MCP 服务 |
+| WorkBuddy / CodeBuddy | `.mcp.json`（它们的文档写的是项目根目录 `.mcp.json`，未实测） | 批准 |
+| Codex | `.codex/config.toml` | 把文件夹设为受信任（trusted），否则 Codex 会忽略项目配置 |
+| Antigravity | `.agents/mcp_config.json` | 信任工作区 |
+| VS Code（Copilot） | `.vscode/mcp.json` | 点「Start」启动服务 |
+| Cursor | `.cursor/mcp.json` | 在 MCP 设置里启用 |
+| Gemini CLI | `.gemini/settings.json` | 信任文件夹 |
+
+限制：项目级配置只在**这个文件夹里**生效。想在任何文件夹、任何对话里都能用，还是要按下面的方法在 agent 的全局配置里加一次。
+
+## 全局配置：三种启动方式（下面每个 agent 的配置里任选一种）
 
 | 方式 | command | args | 说明 |
 |---|---|---|---|

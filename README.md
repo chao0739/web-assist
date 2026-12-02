@@ -27,7 +27,9 @@ npm link            # 可选：得到全局命令 web-assist / web-assist-mcp
 4. `web-assist login`：会打开一个 Chrome 窗口。你在里面登录 auchan.fr、选好 Drive / 自提 / 配送门店，然后关掉窗口。登录状态会保存在 `~/.web-assist/browser-profile`，软件不会看到你的密码。
 5. `web-assist status`：应显示已登录、门店和购物车金额。
 
-之后让你的 agent 按 `skills/web-assist/SKILL.md` 做就行（接入方法见 [examples/agent-configs.md](examples/agent-configs.md)）。
+之后用任意 agent（Claude Code、Codex、Antigravity、Cursor、VS Code、Gemini CLI……）打开本文件夹，
+它会通过仓库里的项目级配置自动找到 `web-assist` MCP 服务，不用改 agent 的配置；第一次会请你确认信任。
+然后说「按 web-assist skill 完成本周买菜」即可。想在别的文件夹里也能用，见 [examples/agent-configs.md](examples/agent-configs.md)。
 
 ## 偏好文件怎么写
 标题固定，内容用自然语言写。只有「基本」一节要「- 名称：内容」一行一项，程序只从这一节读数字：
