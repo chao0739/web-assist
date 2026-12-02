@@ -1,0 +1,14 @@
+{
+  "name": "web-assist",
+  "description": "web-assist: let any AI agent fill your grocery cart (Auchan) without ever checking out.",
+  "owner": {
+    "name": "chao0739"
+  },
+  "plugins": [
+    {
+      "name": "web-assist",
+      "source": "./",
+      "description": "Plan a week of groceries from natural-language preferences and fill your Auchan cart — never checks out. Skill + MCP server (Node.js + local Chrome, no npm install needed)."
+    }
+  ]
+}

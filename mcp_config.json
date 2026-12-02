@@ -2,7 +2,7 @@
   "mcpServers": {
     "web-assist": {
       "command": "node",
-      "args": ["dist/mcp.js", "--headless"]
+      "args": ["${PLUGIN_ROOT}/bundle/web-assist.mjs", "mcp", "--headless"]
     }
   }
 }

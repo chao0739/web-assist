@@ -1,0 +1,11 @@
+{
+  "name": "web-assist",
+  "version": "0.1.0",
+  "description": "Plan a week of groceries from natural-language preferences and fill your Auchan cart — never checks out. Skill + MCP server (Node.js + local Chrome, no npm install needed).",
+  "license": "MIT",
+  "repository": "https://github.com/chao0739/web-assist",
+  "author": {
+    "name": "chao0739"
+  },
+  "mcpServers": "./.claude-plugin/mcp.json"
+}

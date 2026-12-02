@@ -2,7 +2,7 @@
 # The server starts in the project folder, so the relative path below works.
 [mcp_servers.web-assist]
 command = "node"
-args = ["dist/mcp.js", "--headless"]
+args = ["bundle/web-assist.mjs", "mcp", "--headless"]
 startup_timeout_sec = 60
 # adding to the cart waits for the site after every click
 tool_timeout_sec = 180

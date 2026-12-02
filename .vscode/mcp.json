@@ -3,7 +3,7 @@
     "web-assist": {
       "type": "stdio",
       "command": "node",
-      "args": ["${workspaceFolder}/dist/mcp.js", "--headless"]
+      "args": ["${workspaceFolder}/bundle/web-assist.mjs", "mcp", "--headless"]
     }
   }
 }

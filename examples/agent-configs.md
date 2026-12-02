@@ -1,89 +1,97 @@
 # 在各个 agent 里接入 web-assist
 
-## 最简单：在本仓库里打开，不用改任何配置
-仓库里已经放好了各个 agent 的「项目级」MCP 配置。只要先在项目里运行一次 `npm install`（会自动编译），
-然后用 agent 打开这个文件夹，它就会找到 `web-assist` 服务。出于安全考虑，第一次打开时 agent 会问你是否信任这个文件夹或批准这个服务，同意一次即可。
+运行条件只有两个：**Node.js ≥ 22.18** 和本机的 **Google Chrome**（或 Edge）。
+仓库里已经提交了打包好的 `bundle/`（程序本体 + 精简版 playwright-core），所以**不需要 `npm install`**。
+
+数据目录默认是 `~/.web-assist`（偏好文件、历史记录、浏览器登录配置都在这里），不管从哪种方式接入都共用这一份。
+想放到别处，就设环境变量 `WEB_ASSIST_HOME`。
+
+---
+
+## 方式一：装成插件（推荐，任何文件夹、任何对话都能用）
+这个仓库本身就是一个 **Agent Plugins 1.0** 插件（根目录 `plugin.json` + `mcp.json` + `skills/`），
+并带了 Claude、Codex、Antigravity 各自需要的文件。装一次，**Skill（工作流程）和 MCP 工具一起装上**。
+
+| Agent | 安装 | 状态 |
+|---|---|---|
+| **Claude Code** | 终端：`claude plugin marketplace add chao0739/web-assist`，再 `claude plugin install web-assist@web-assist`。<br>或在会话里：`/plugin install web-assist --marketplace chao0739/web-assist`（Claude Code ≥ 2.1.275） | ✅ 已实测：安装后在别的文件夹里 MCP 服务显示 Connected |
+| **Codex** | `codex plugin marketplace add chao0739/web-assist`，然后在 Codex / ChatGPT 桌面版的插件面板里安装 web-assist | 未实测（按官方文档：根目录 `plugin.json` + `.agents/plugins/marketplace.json`） |
+| **GitHub Copilot CLI / VS Code** | Copilot CLI 里：`/plugin install chao0739/web-assist` | 未实测（按 Agent Plugins 1.0 文档） |
+| **Antigravity** | 先 `git clone https://github.com/chao0739/web-assist`，再 `agy plugin install ./web-assist` | 未实测（按官方文档：根目录 `plugin.json` + `mcp_config.json`） |
+| Cursor | 官方插件文档没能核实，先用方式二或方式三 | — |
+
+插件相关文件：
+| 文件 | 给谁用 |
+|---|---|
+| `plugin.json`、`mcp.json`、`skills/web-assist/SKILL.md` | Agent Plugins 1.0 标准（Codex、Copilot/VS Code 等） |
+| `mcp_config.json` | Antigravity 插件 |
+| `.claude-plugin/plugin.json`、`.claude-plugin/mcp.json`、`.claude-plugin/marketplace.json` | Claude Code 插件和市场 |
+| `.agents/plugins/marketplace.json` | Codex 插件市场 |
+
+更新插件：Claude Code 运行 `claude plugin marketplace update web-assist`，再 `claude plugin update web-assist@web-assist`；其他 agent 在插件面板里更新。
+
+---
+
+## 方式二：在本仓库里打开（不安装，只在这个文件夹里生效）
+用 agent 打开这个文件夹，它会读仓库里的项目级配置。第一次会请你确认信任文件夹或批准服务。
 
 | Agent | 仓库里的文件 | 第一次打开时 |
 |---|---|---|
 | Claude Code | `.mcp.json`（规则从 `CLAUDE.md` → `AGENTS.md` 读取） | 批准项目 MCP 服务 |
-| WorkBuddy / CodeBuddy | `.mcp.json`（它们的文档写的是项目根目录 `.mcp.json`，未实测） | 批准 |
+| WorkBuddy / CodeBuddy | `.mcp.json`（文档写的是项目根目录 `.mcp.json`，未实测） | 批准 |
 | Codex | `.codex/config.toml` | 把文件夹设为受信任（trusted），否则 Codex 会忽略项目配置 |
-| Antigravity | `.agents/mcp_config.json` | 信任工作区 |
+| Antigravity | `.agents/plugins/web-assist/`（工作区插件） | 信任工作区 |
 | VS Code（Copilot） | `.vscode/mcp.json` | 点「Start」启动服务 |
 | Cursor | `.cursor/mcp.json` | 在 MCP 设置里启用 |
 | Gemini CLI | `.gemini/settings.json` | 信任文件夹 |
 
-限制：项目级配置只在**这个文件夹里**生效。想在任何文件夹、任何对话里都能用，还是要按下面的方法在 agent 的全局配置里加一次。
+注意：如果同时装了插件（方式一）又在本仓库里打开，会出现两个同名的 web-assist 服务。它们共用一个浏览器配置，
+同一时间只能有一个在用浏览器；用一个就行。
 
-## 全局配置：三种启动方式（下面每个 agent 的配置里任选一种）
+---
 
-| 方式 | command | args | 说明 |
-|---|---|---|---|
-| **直接从 GitHub**（推荐，不用 clone） | `npx` | `["-y", "-p", "github:chao0739/web-assist", "web-assist-mcp"]` | 需要电脑上有 git；第一次会下载并编译，几十秒。指定版本：`github:chao0739/web-assist#v0.1.0` |
-| 本地源码 | `node` | `["<项目路径>/dist/mcp.js"]` | 先在项目里运行一次 `npm install`（会自动编译） |
-| 发布到 npm 之后 | `npx` | `["-y", "-p", "@chao0739/web-assist", "web-assist-mcp"]` | 包名 `@chao0739/web-assist`，命令名仍是 `web-assist` / `web-assist-mcp` |
+## 方式三：手写全局配置
+在 agent 的全局 MCP 配置里加一个 stdio 服务，三种启动方式任选：
 
-下面的示例用的是「本地源码」方式，把 `command` 和 `args` 换成上表任意一行即可。
-命令行同理：`npx -y -p github:chao0739/web-assist web-assist status`。
+| 方式 | command | args |
+|---|---|---|
+| **本地仓库**（推荐，启动最快） | `node` | `["<项目路径>/bundle/web-assist.mjs", "mcp", "--headless"]` |
+| 直接从 GitHub | `npx` | `["-y", "-p", "github:chao0739/web-assist", "web-assist-mcp", "--headless"]`（需要 git；第一次几十秒；Windows 上有的 agent 要写成 `cmd /c npx ...`） |
+| 发布到 npm 之后 | `npx` | `["-y", "-p", "@chao0739/web-assist", "web-assist-mcp", "--headless"]` |
 
-数据目录默认是 `~/.web-assist`（偏好文件、历史记录、浏览器登录配置都在这里）。
-想放到别处，就在下面的配置里加环境变量 `WEB_ASSIST_HOME`。
-
-## Claude Code
-项目根目录 `.mcp.json`，或运行 `claude mcp add web-assist -- node <项目路径>/dist/mcp.js`：
-```json
-{
-  "mcpServers": {
-    "web-assist": { "command": "node", "args": ["<项目路径>/dist/mcp.js"] }
+各 agent 的写法（以「本地仓库」为例）：
+- **Claude Code**：`claude mcp add web-assist -- node "<项目路径>/bundle/web-assist.mjs" mcp --headless`
+- **Codex**（`~/.codex/config.toml`）：
+  ```toml
+  [mcp_servers.web-assist]
+  command = "node"
+  args = ["<项目路径>/bundle/web-assist.mjs", "mcp", "--headless"]
+  startup_timeout_sec = 60
+  tool_timeout_sec = 180
+  ```
+- **Antigravity**（`~/.gemini/config/mcp_config.json`）、**WorkBuddy**（`~/.workbuddy/mcp.json`）、Cursor、Cline、Gemini CLI 等：
+  ```json
+  {
+    "mcpServers": {
+      "web-assist": { "command": "node", "args": ["<项目路径>/bundle/web-assist.mjs", "mcp", "--headless"] }
+    }
   }
-}
-```
-Skill：把 `skills/web-assist/` 复制到 `~/.claude/skills/`。
+  ```
+- Skill：把 `skills/web-assist/` 复制到 agent 的 skills 目录（如 `~/.claude/skills/`、`~/.codex/skills/`、`~/.agents/skills/`）。
 
-## Codex（CLI / IDE）
-`~/.codex/config.toml`：
-```toml
-[mcp_servers.web-assist]
-command = "node"
-args = ["<项目路径>/dist/mcp.js"]
-startup_timeout_sec = 30
-tool_timeout_sec = 180
-```
-Skill：把 `skills/web-assist/` 复制到 `~/.codex/skills/`。在本仓库里运行时 Codex 会自动读 `AGENTS.md`。
+---
 
-## Google Antigravity
-Agent 面板 → `…` → MCP Servers → Manage → View raw config，编辑 `mcp_config.json`：
-```json
-{
-  "mcpServers": {
-    "web-assist": { "command": "node", "args": ["<项目路径>/dist/mcp.js"] }
-  }
-}
-```
-在本仓库里工作时 Antigravity 会读 `AGENTS.md`；也可以把 `skills/web-assist/SKILL.md` 的内容放进它的 rules / workflows。
-
-## WorkBuddy（以及其他支持 MCP 的 agent：Cursor、Cline、Gemini CLI …）
-在它的 MCP 设置里添加一个 stdio 服务，格式和上面相同：
-```json
-{
-  "mcpServers": {
-    "web-assist": { "command": "node", "args": ["<项目路径>/dist/mcp.js"] }
-  }
-}
-```
-
-## 不支持 MCP、只能跑命令行的 agent
+## 只能跑命令行的 agent
 让 agent 读 `skills/web-assist/SKILL.md`，用命令行完成同样的流程：
 ```
-node <项目路径>/dist/cli.js plan
-node <项目路径>/dist/cli.js status --json
-node <项目路径>/dist/cli.js search "filet de poulet" --json
-node <项目路径>/dist/cli.js add C1351964 --qty 2 --json
-node <项目路径>/dist/cli.js cart --json
-node <项目路径>/dist/cli.js save-history --menu-file menu.md --notes "..."
+node <项目路径>/bundle/web-assist.mjs plan
+node <项目路径>/bundle/web-assist.mjs status --json --headless
+node <项目路径>/bundle/web-assist.mjs search "filet de poulet" --json --headless
+node <项目路径>/bundle/web-assist.mjs add C1351964 --qty 2 --json --headless
+node <项目路径>/bundle/web-assist.mjs cart --json --headless
+node <项目路径>/bundle/web-assist.mjs save-history --menu-file menu.md --notes "..."
 ```
-注意：命令行每条命令都会开关一次浏览器，比 MCP 慢；同一时间只能有一个进程使用浏览器配置。
+注意：有的 agent（如 Codex）会把命令行放进沙箱，不允许访问 `~/.web-assist`、启动 Chrome 和联网，每次都要你批准。用 MCP（方式一或二）可以避开。
 
 ## 每周自动运行
 用 agent 自带的定时功能（例如 Claude Code 的 scheduled tasks、Codex Automations），提示词写：

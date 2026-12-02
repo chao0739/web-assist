@@ -55,9 +55,11 @@ async function main(): Promise<number> {
     return 0;
   }
   if (cmd === 'mcp') {
-    const { runMcpServer } = await import('./mcp.ts');
+    const { runMcpServer } = await import('./mcp-server.ts');
     await runMcpServer({ home: flags.home as string | undefined, headless: flags.headless === true ? true : undefined });
-    return 0;
+    // runMcpServer returns once connected; keep serving until the client
+    // disconnects (its own shutdown handler exits the process).
+    await new Promise<never>(() => {});
   }
   const json = flags.json === true;
   const svc = new GroceryService({ home: flags.home as string | undefined, headless: flags.headless === true ? true : undefined });

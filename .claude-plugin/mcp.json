@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "web-assist": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bundle/web-assist.mjs", "mcp", "--headless"]
+    }
+  }
+}

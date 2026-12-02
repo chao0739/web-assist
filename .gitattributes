@@ -1,0 +1,2 @@
+bundle/** -text -diff linguist-generated=true
+*.wasm binary

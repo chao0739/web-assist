@@ -29,7 +29,7 @@ interface Ledger {
 
 export const HARD_RULES = [
   '绝不结账：本软件没有结账、支付、预约取货时间的功能，相关页面和按钮在代码里被拦截。',
-  '不输入任何密码、银行卡、地址；没登录或没选门店就停下，让用户运行 web-assist login 自己处理。',
+  '不输入任何密码、银行卡、地址；没登录或没选门店就停下，调用 grocery_login（或让用户运行 web-assist login）打开窗口，由用户自己登录。',
   '只访问偏好文件里的商店网址。',
   '购物车总价不能超过偏好里的预算上限（加购时自动检查）。',
   '只能减少本次运行自己加的商品，用户原来放进购物车的不动。',
@@ -42,6 +42,7 @@ export class GroceryService {
   private browser?: GuardedBrowser;
   private adapter?: StoreAdapter;
   private prefsCache?: Prefs;
+  private loginWindowOpen = false;
 
   constructor(opts: ServiceOptions = {}) {
     this.paths = resolvePaths(opts.home);
@@ -65,7 +66,7 @@ export class GroceryService {
     try {
       text = await readFile(this.paths.prefs, 'utf8');
     } catch {
-      return { ok: false, file: this.paths.prefs, errors: [`没找到偏好文件 ${this.paths.prefs}。请先运行 web-assist init。`], warnings: [] };
+      return { ok: false, file: this.paths.prefs, errors: [`没找到偏好文件 ${this.paths.prefs}。请先运行 web-assist init（或让 agent 调用 grocery_init）。`], warnings: [] };
     }
     const r = parsePrefs(text);
     if (r.ok && r.prefs && !findAdapter(r.prefs.basic.storeHost)) {
@@ -78,7 +79,6 @@ export class GroceryService {
   }
 
   private async prefs(): Promise<Prefs> {
-    if (this.prefsCache) return this.prefsCache;
     const r = await this.check();
     if (!r.ok || !r.prefs) throw new GuardError(`偏好文件有问题：\n- ${r.errors.join('\n- ')}`);
     this.prefsCache = r.prefs;
@@ -137,6 +137,9 @@ export class GroceryService {
   // ---------- browser-backed tools ----------
 
   private async store(): Promise<StoreAdapter> {
+    if (this.loginWindowOpen) {
+      throw new GuardError('登录窗口还开着。请在窗口里登录 auchan.fr、选好门店，然后关掉窗口，再重试。');
+    }
     if (this.adapter) return this.adapter;
     const prefs = await this.prefs();
     const entry = findAdapter(prefs.basic.storeHost);
@@ -148,17 +151,35 @@ export class GroceryService {
     return this.adapter;
   }
 
-  /** Opens a normal Chrome window on the store site; the user logs in and picks a store, then closes it. */
-  async login(): Promise<void> {
+  /**
+   * Opens a normal, visible Chrome window on the store site for the USER to
+   * log in and pick a store. Resolves once the window is open; the returned
+   * `closed` promise settles when the user closes it. The agent never types
+   * anything into this window.
+   */
+  async openLoginWindow(): Promise<{ closed: Promise<void> }> {
+    if (this.loginWindowOpen) throw new GuardError('登录窗口已经开着了，请在那个窗口里完成登录后关掉它。');
     const prefs = await this.prefs();
+    await this.close(); // the browser profile can only be used by one window at a time
     const b = await GuardedBrowser.launch({
       profileDir: this.paths.profile, headless: false, allowedHosts: [prefs.basic.storeHost], userDriven: true,
     });
+    this.loginWindowOpen = true;
     await b.page.goto(prefs.basic.storeUrl, { waitUntil: 'domcontentloaded' }).catch(() => undefined);
-    await new Promise<void>((resolve) => {
-      b.context.on('close', () => resolve());
-      b.page.on('close', () => void b.close().then(resolve));
+    const closed = new Promise<void>((resolve) => {
+      const done = () => {
+        this.loginWindowOpen = false;
+        resolve();
+      };
+      b.context.on('close', done);
+      b.page.on('close', () => void b.close().then(done));
     });
+    return { closed };
+  }
+
+  /** CLI form: open the window and wait until the user closes it. */
+  async login(): Promise<void> {
+    await (await this.openLoginWindow()).closed;
   }
 
   async status(): Promise<StoreStatus & { budget: Prefs['basic']['budget'] }> {

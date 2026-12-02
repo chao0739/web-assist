@@ -1,0 +1,4 @@
+{
+  "name": "web-assist",
+  "description": "Workspace plugin for this repo: the web-assist MCP server (grocery_* tools). For use in other folders, install the repo itself as a plugin."
+}

@@ -12,24 +12,28 @@
 | agent + 本软件 | 读偏好和历史，算本周目标量；定菜单（含带饭）；搜索比价选品；逐件加购并核对；控制预算；保存记录；写报告 |
 
 ## 安装
-需要 Node.js ≥ 22.18 和本机的 Google Chrome（或 Edge，设 `WEB_ASSIST_BROWSER_CHANNEL=msedge`）。
+只需要 **Node.js ≥ 22.18** 和本机的 **Google Chrome**（或 Edge，设 `WEB_ASSIST_BROWSER_CHANNEL=msedge`）。
+仓库里提交了打包好的 `bundle/`，不用 `npm install`。
+
+**推荐：装成 agent 插件**，装一次，任何文件夹、任何对话都能用，Skill 和 MCP 工具一起装上。比如 Claude Code：
 ```
-cd web-assist
-npm install
-npm run build
-npm link            # 可选：得到全局命令 web-assist / web-assist-mcp
+claude plugin marketplace add chao0739/web-assist
+claude plugin install web-assist@web-assist
 ```
+或在 Claude Code 会话里：`/plugin install web-assist --marketplace chao0739/web-assist`。
+Codex、Copilot/VS Code、Antigravity 的装法和其他接入方式见 [examples/agent-configs.md](examples/agent-configs.md)。
+
+也可以不安装：用 agent 直接打开本仓库文件夹，仓库里的项目级配置会让它找到 `web-assist` 服务（只在这个文件夹里有效）。
 
 ## 第一次使用
-1. `web-assist init`：创建 `~/.web-assist/偏好.md`。
+在 agent 里说「帮我设置 web-assist」，或者自己按下面做（命令行写法在括号里，`web-assist` 即 `node bundle/web-assist.mjs`）：
+1. 创建偏好文件：agent 调用 `grocery_init`（`web-assist init`），生成 `~/.web-assist/偏好.md`。
 2. 打开 `偏好.md`，按模板用自然语言填写（说明见下）。
-3. `web-assist check`：确认程序读懂了人数、预算、带饭这些数字。
-4. `web-assist login`：会打开一个 Chrome 窗口。你在里面登录 auchan.fr、选好 Drive / 自提 / 配送门店，然后关掉窗口。登录状态会保存在 `~/.web-assist/browser-profile`，软件不会看到你的密码。
-5. `web-assist status`：应显示已登录、门店和购物车金额。
+3. 检查：`grocery_check_prefs`（`web-assist check`），确认程序读懂了人数、预算、带饭这些数字。
+4. 登录：`grocery_login`（`web-assist login`）会打开一个 Chrome 窗口。**你自己**在里面登录 auchan.fr、选好 Drive / 自提 / 配送门店，然后关掉窗口。登录状态保存在 `~/.web-assist/browser-profile`，agent 和软件都看不到你的密码。
+5. 确认：`grocery_status`（`web-assist status`）应显示已登录、门店和购物车金额。
 
-之后用任意 agent（Claude Code、Codex、Antigravity、Cursor、VS Code、Gemini CLI……）打开本文件夹，
-它会通过仓库里的项目级配置自动找到 `web-assist` MCP 服务，不用改 agent 的配置；第一次会请你确认信任。
-然后说「按 web-assist skill 完成本周买菜」即可。想在别的文件夹里也能用，见 [examples/agent-configs.md](examples/agent-configs.md)。
+之后说「按 web-assist skill 完成本周买菜」即可。
 
 ## 偏好文件怎么写
 标题固定，内容用自然语言写。只有「基本」一节要「- 名称：内容」一行一项，程序只从这一节读数字：
@@ -55,7 +59,8 @@ npm link            # 可选：得到全局命令 web-assist / web-assist-mcp
 | `web-assist cart` | 购物车明细和总价 |
 | `web-assist decrease <ref> --qty N` | 减少本次加的商品 |
 | `web-assist save-history --menu-file f --notes t` | 保存本周记录 |
-| `web-assist mcp` | 作为 MCP 服务运行 |
+| `web-assist init` / `check` / `login` | 创建偏好文件 / 检查偏好 / 打开登录窗口 |
+| `web-assist mcp` | 作为 MCP 服务运行（MCP 工具名 `grocery_*`，共 10 个） |
 
 所有命令都支持 `--json` 和 `--home <数据目录>`。
 
@@ -77,9 +82,10 @@ npm link            # 可选：得到全局命令 web-assist / web-assist-mcp
 
 ## 开发
 ```
-npm test          # 单元测试 + 用 headless Chrome 跑页面解析测试
-npm run build     # 编译到 dist/
-node src/cli.ts plan --home ./tmp-home   # 不编译直接跑
+npm install       # 装依赖并编译 dist/（npm 包用）
+npm run bundle    # 重新生成 bundle/（插件用，改了 src/ 后必须运行并提交）
+npm test          # 单元测试、页面解析测试、bundle 是否过期、bundle 能否提供 MCP
+node src/cli.ts plan --home ./tmp-home   # 不编译直接跑源码
 ```
 新增超市：实现 `src/adapters/types.ts` 里的 `StoreAdapter`，在 `src/adapters/index.ts` 注册，再加上页面解析测试。
 

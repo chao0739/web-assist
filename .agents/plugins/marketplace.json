@@ -1,0 +1,12 @@
+{
+  "name": "web-assist",
+  "interface": { "displayName": "web-assist" },
+  "plugins": [
+    {
+      "name": "web-assist",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

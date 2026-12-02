@@ -51,16 +51,16 @@ export class AuchanAdapter implements StoreAdapter {
     await this.b.goto(`${BASE}/`);
     const h = await this.header();
     let problem: string | undefined;
-    if (!h.loggedIn) problem = '没有登录 auchan.fr。请运行 web-assist login，在弹出的 Chrome 窗口里自己登录并选好门店。';
-    else if (!h.store || /choisir/i.test(h.store)) problem = '还没选门店/取货方式。请运行 web-assist login，在窗口里选好 Drive / 自提 / 配送。';
+    if (!h.loggedIn) problem = '没有登录 auchan.fr。请运行 web-assist login（或让 agent 调用 grocery_login），在弹出的 Chrome 窗口里自己登录并选好门店。';
+    else if (!h.store || /choisir/i.test(h.store)) problem = '还没选门店/取货方式。请运行 web-assist login（或让 agent 调用 grocery_login），在窗口里选好 Drive / 自提 / 配送。';
     return { site: 'auchan.fr', ...h, ready: !problem, problem };
   }
 
   private async requireReady(): Promise<void> {
     await this.onSite();
     const h = await this.header();
-    if (!h.loggedIn) throw new GuardError('没有登录 auchan.fr，停止操作。请运行 web-assist login 登录后重试。');
-    if (!h.store || /choisir/i.test(h.store)) throw new GuardError('还没选门店/取货方式，停止操作。请运行 web-assist login 选好门店后重试。');
+    if (!h.loggedIn) throw new GuardError('没有登录 auchan.fr，停止操作。请运行 web-assist login（或调用 grocery_login）登录后重试。');
+    if (!h.store || /choisir/i.test(h.store)) throw new GuardError('还没选门店/取货方式，停止操作。请运行 web-assist login（或调用 grocery_login）选好门店后重试。');
   }
 
   async search(query: string, limit = 12): Promise<Product[]> {
