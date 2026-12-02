@@ -6,7 +6,8 @@ supermarket cart (Auchan for now). It never checks out.
 
 ## If you are asked to do the groceries
 Follow `skills/web-assist/SKILL.md`. Use the `web-assist` MCP tools if they
-are connected; otherwise use the CLI (`npx @chao0739/web-assist <command> --json`, or
+are connected; otherwise use the CLI
+(`npx -y -p github:chao0739/web-assist web-assist <command> --json`, or
 `node src/cli.ts <command> --json` inside this repo).
 
 Hard rules (also enforced in code — do not try to work around them):

@@ -1,8 +1,15 @@
 # 在各个 agent 里接入 web-assist
 
-下面的 `<项目路径>` 换成本项目所在目录（例如
-`C:/Users/you/Documents/web-assist`），先在项目里运行一次 `npm install && npm run build`。
-发布到 npm 之后，可以把 `node <项目路径>/dist/mcp.js` 换成 `npx -y -p @chao0739/web-assist web-assist-mcp`（包名 `@chao0739/web-assist`，命令名仍是 `web-assist` / `web-assist-mcp`）。
+## 三种启动方式（下面每个 agent 的配置里任选一种）
+
+| 方式 | command | args | 说明 |
+|---|---|---|---|
+| **直接从 GitHub**（推荐，不用 clone） | `npx` | `["-y", "-p", "github:chao0739/web-assist", "web-assist-mcp"]` | 需要电脑上有 git；第一次会下载并编译，几十秒。指定版本：`github:chao0739/web-assist#v0.1.0` |
+| 本地源码 | `node` | `["<项目路径>/dist/mcp.js"]` | 先在项目里运行一次 `npm install`（会自动编译） |
+| 发布到 npm 之后 | `npx` | `["-y", "-p", "@chao0739/web-assist", "web-assist-mcp"]` | 包名 `@chao0739/web-assist`，命令名仍是 `web-assist` / `web-assist-mcp` |
+
+下面的示例用的是「本地源码」方式，把 `command` 和 `args` 换成上表任意一行即可。
+命令行同理：`npx -y -p github:chao0739/web-assist web-assist status`。
 
 数据目录默认是 `~/.web-assist`（偏好文件、历史记录、浏览器登录配置都在这里）。
 想放到别处，就在下面的配置里加环境变量 `WEB_ASSIST_HOME`。
