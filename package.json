@@ -1,0 +1,42 @@
+{
+  "name": "@chao0739/web-assist",
+  "version": "0.1.0",
+  "description": "Let any AI agent plan a week of groceries and fill your online supermarket cart (Auchan first). Never checks out.",
+  "type": "module",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "web-assist": "dist/cli.js",
+    "web-assist-mcp": "dist/mcp.js"
+  },
+  "files": [
+    "dist",
+    "templates",
+    "skills",
+    "examples",
+    "AGENTS.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "cli": "node src/cli.ts",
+    "mcp": "node src/mcp.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "playwright-core": "^1.65.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^5.9.3"
+  }
+}
