@@ -7,6 +7,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { GroceryService, HARD_RULES } from './service.ts';
 import { GuardError } from './guard.ts';
+import { openInBrowser, startSetupServer, type SetupHandle } from './setup-server.ts';
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
@@ -30,17 +31,44 @@ export async function runMcpServer(opts: { home?: string; headless?: boolean } =
     {
       instructions: [
         '帮用户按偏好选购一周食物和日用品，只加入购物车，绝不结账。',
-        '第一次使用：grocery_init 创建偏好文件 → 用户填写 → grocery_check_prefs；没登录时 grocery_login 打开窗口让用户自己登录。',
+        '第一次使用（或用户说「帮我设置」）：调用 grocery_setup，它会在用户的浏览器里打开设置页面，用户在页面里填写偏好，保存后会弹出 Chrome 窗口让用户自己登录；之后用 grocery_status 确认。',
+        '用户更想直接改文件时：grocery_init 创建偏好文件 → 用户填写 → grocery_check_prefs；没登录时 grocery_login 打开窗口让用户自己登录。',
         '流程：grocery_plan → grocery_status → 列菜单 → 逐类 grocery_search + grocery_add → grocery_cart 核对 → grocery_save_history → 报告。',
+        '商店是 carrefour.fr 时不一样：本软件的窗口里登录不了家乐福，grocery_login / grocery_add / grocery_cart / grocery_decrease 不要用。只用 grocery_plan、grocery_search、grocery_save_history；加购和核对按技能说明（skills/web-assist/SKILL.md）「家乐福」一节，在用户常用的 Chrome 里做（需要能操作用户 Chrome 的工具，用户自己登录），再把读到的购物车明细作为 items / total 传给 grocery_save_history。没有这类工具就如实告诉用户只能搜索比价。下面的规则在那里同样适用，但没有代码把关，要自己遵守。',
         ...HARD_RULES,
       ].join('\n'),
     },
   );
 
+  let setup: SetupHandle | undefined;
+  server.registerTool(
+    'grocery_setup',
+    {
+      description:
+        '第一次使用、或用户想改偏好/重新登录时调用：在用户的默认浏览器里打开本机的设置页面。用户在页面里填写商店、人数、预算、带饭和饮食偏好（保存为 偏好.md），保存后页面会弹出一个 Chrome 窗口让用户自己登录商店、选门店。调用后立即返回页面地址和当前进度；你不要替用户填写或登录。用户说完成后，调用 grocery_status 确认。',
+      inputSchema: {},
+    },
+    () => wrap(async () => {
+      if (setup) openInBrowser(setup.url);
+      else {
+        const h = await startSetupServer(svc);
+        setup = h;
+        void h.done.then(() => {
+          if (setup === h) setup = undefined;
+        });
+      }
+      return {
+        url: setup.url,
+        progress: setup.snapshot(),
+        next: '请告诉用户：设置页面已在浏览器里打开（没有自动打开就手动打开上面的地址，它只在这台电脑上有效）。在页面里填写偏好并保存，然后在弹出的 Chrome 窗口里自己登录、选好门店、关掉窗口。用户说完成后，调用 grocery_status 确认。',
+      };
+    }),
+  );
+
   server.registerTool(
     'grocery_init',
     {
-      description: '第一次使用时调用：如果还没有偏好文件，就按模板创建 ~/.web-assist/偏好.md，并返回它的路径。已有文件时不会覆盖。创建后请让用户用自然语言填写，再调用 grocery_check_prefs。',
+      description: '用户想直接编辑文件而不用设置页面时调用：如果还没有偏好文件，就按模板创建 ~/.web-assist/偏好.md，并返回它的路径。已有文件时不会覆盖。创建后请让用户用自然语言填写，再调用 grocery_check_prefs。',
       inputSchema: {},
     },
     () => wrap(() => svc.init()),
@@ -119,16 +147,30 @@ export async function runMcpServer(opts: { home?: string; headless?: boolean } =
   server.registerTool(
     'grocery_save_history',
     {
-      description: '保存本周记录（自动读取购物车明细，并记下本周菜单和备注，如缺货、替换、提醒）。下周的计划会用它判断补货和换菜。',
-      inputSchema: { menu: z.string().optional(), notes: z.string().optional() },
+      description:
+        '保存本周记录（自动读取购物车明细，并记下本周菜单和备注，如缺货、替换、提醒）。下周的计划会用它判断补货和换菜。只有当购物车是你自己在别处读到的（按技能说明在用户常用的浏览器里操作家乐福时），才传 items（每行 name、qty、price=这一行的总价，可选 category、ref、addedByAgent）和 total（网站显示的购物车总价）；这时软件不再自己读购物车。',
+      inputSchema: {
+        menu: z.string().optional(),
+        notes: z.string().optional(),
+        items: z.array(z.object({
+          name: z.string(),
+          qty: z.number(),
+          price: z.number(),
+          category: z.string().optional(),
+          ref: z.string().optional(),
+          addedByAgent: z.boolean().optional(),
+        })).optional(),
+        total: z.number().optional(),
+      },
     },
-    ({ menu, notes }) => wrap(async () => {
-      const r = await svc.saveHistory({ menu, notes });
+    ({ menu, notes, items, total }) => wrap(async () => {
+      const r = await svc.saveHistory({ menu, notes, items, total });
       return { saved: r.md, total: r.record.total };
     }),
   );
 
   const shutdown = async () => {
+    await setup?.close();
     await svc.close();
     process.exit(0);
   };

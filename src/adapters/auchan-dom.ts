@@ -134,6 +134,7 @@ export function extractCart(): DomCart {
       name = norm(clone.textContent) || name;
     }
     const qtyInput = it.querySelector('.quantity-selector__number, .quantity-selector__input') as HTMLInputElement | null;
+    const flaps = [...it.querySelectorAll('.cart-item__flap')].map((e) => norm(e.textContent));
     let section = '';
     let p: Element | null = it;
     while (p && !section) {
@@ -148,7 +149,8 @@ export function extractCart(): DomCart {
       ref: (href.match(/pr-([A-Z]?\d+)/i) ?? [])[1] ?? '',
       name,
       size: [...it.querySelectorAll('.product-attributes__item')].map((e) => norm(e.textContent)).join(' · '),
-      unitPrice: norm(it.querySelector('.cart-item__flap')?.textContent),
+      // a line can carry several flaps (e.g. "10 % Cagnottés" before the unit price)
+      unitPrice: flaps.find((t) => /€\s*\//.test(t)) ?? '',
       qty: qtyInput && qtyInput.value ? Number(qtyInput.value) || 1 : 1,
       lineTotal: money(it.querySelector('.cart-item__price')?.textContent),
       section,

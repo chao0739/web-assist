@@ -10,11 +10,12 @@ import { findAdapter, supportedSites } from './adapters/index.ts';
 import type { AddResult, Cart, DecreaseResult, Product, StoreAdapter, StoreStatus } from './adapters/types.ts';
 import { GuardError } from './guard.ts';
 import {
-  detectEssentials, essentialsStatus, historySummary, loadHistory, saveHistory,
+  detectEssentials, essentialsStatus, historySummary, loadHistory, readSuppliedItems, saveHistory,
   type HistoryItem, type HistoryRecord,
 } from './history.ts';
 import { packageRoot, resolvePaths, today, type Paths } from './paths.ts';
 import { parsePrefs, type Prefs, type PrefsResult } from './prefs.ts';
+import { formState, prefsMarkdown, readForm, type SetupFormState } from './setup-form.ts';
 import { computeTargets, targetsMarkdown } from './targets.ts';
 
 export interface ServiceOptions {
@@ -61,18 +62,47 @@ export class GroceryService {
     return { home: this.paths.home, prefs: this.paths.prefs, created };
   }
 
+  private async prefsSources(): Promise<{ existing?: string; template: string }> {
+    const template = await readFile(join(packageRoot(), 'templates', '偏好.md'), 'utf8');
+    const existing = existsSync(this.paths.prefs) ? await readFile(this.paths.prefs, 'utf8') : undefined;
+    return { existing, template };
+  }
+
+  /** What the setup page shows: the user's current preferences, or the template's defaults. */
+  async setupForm(): Promise<SetupFormState & { file: string }> {
+    const { existing, template } = await this.prefsSources();
+    return { ...formState(existing, template), file: this.paths.prefs };
+  }
+
+  /** Writes 偏好.md from the setup page's form. Nothing is written when the input is not valid. */
+  async saveSetup(input: unknown): Promise<{ ok: boolean; file: string; errors: string[] }> {
+    const { form, errors } = readForm(input);
+    if (!form) return { ok: false, file: this.paths.prefs, errors };
+    const { existing, template } = await this.prefsSources();
+    let markdown: string;
+    try {
+      markdown = prefsMarkdown(form, existing ?? template);
+    } catch (e) {
+      return { ok: false, file: this.paths.prefs, errors: [(e as Error).message] };
+    }
+    await mkdir(this.paths.history, { recursive: true });
+    await writeFile(this.paths.prefs, markdown, 'utf8');
+    this.prefsCache = undefined;
+    return { ok: true, file: this.paths.prefs, errors: [] };
+  }
+
   async check(): Promise<PrefsResult & { file: string; supported?: boolean }> {
     let text: string;
     try {
       text = await readFile(this.paths.prefs, 'utf8');
     } catch {
-      return { ok: false, file: this.paths.prefs, errors: [`没找到偏好文件 ${this.paths.prefs}。请先运行 web-assist init（或让 agent 调用 grocery_init）。`], warnings: [] };
+      return { ok: false, file: this.paths.prefs, errors: [`没找到偏好文件 ${this.paths.prefs}。请先运行 web-assist setup（或让 agent 调用 grocery_setup）。`], warnings: [] };
     }
     const r = parsePrefs(text);
     if (r.ok && r.prefs && !findAdapter(r.prefs.basic.storeHost)) {
       return {
         ...r, ok: false, file: this.paths.prefs, supported: false,
-        errors: [`暂不支持 ${r.prefs.basic.storeHost}。目前支持：${supportedSites().join(', ')}。`],
+        errors: [`暂不支持在 ${r.prefs.basic.storeHost} 上自动选品（可以登录，但还不能搜索和加购）。目前支持：${supportedSites().join(', ')}。`],
       };
     }
     return { ...r, file: this.paths.prefs, supported: true };
@@ -138,14 +168,14 @@ export class GroceryService {
 
   private async store(): Promise<StoreAdapter> {
     if (this.loginWindowOpen) {
-      throw new GuardError('登录窗口还开着。请在窗口里登录 auchan.fr、选好门店，然后关掉窗口，再重试。');
+      throw new GuardError('登录窗口还开着。请在窗口里登录、选好门店，然后关掉窗口，再重试。');
     }
     if (this.adapter) return this.adapter;
     const prefs = await this.prefs();
     const entry = findAdapter(prefs.basic.storeHost);
     if (!entry) throw new GuardError(`暂不支持 ${prefs.basic.storeHost}`);
     this.browser = await GuardedBrowser.launch({
-      profileDir: this.paths.profile, headless: this.headless, allowedHosts: entry.hosts,
+      profileDir: this.paths.profile, headless: entry.visibleOnly ? false : this.headless, allowedHosts: entry.hosts,
     });
     this.adapter = entry.create(this.browser);
     return this.adapter;
@@ -159,7 +189,11 @@ export class GroceryService {
    */
   async openLoginWindow(): Promise<{ closed: Promise<void> }> {
     if (this.loginWindowOpen) throw new GuardError('登录窗口已经开着了，请在那个窗口里完成登录后关掉它。');
-    const prefs = await this.prefs();
+    // Any store the user wrote down can be logged in to, also one without an
+    // adapter yet: this window is the user's, the tools below still refuse it.
+    const checked = await this.check();
+    const prefs = checked.prefs;
+    if (!prefs) throw new GuardError(`偏好文件有问题：\n- ${checked.errors.join('\n- ')}`);
     await this.close(); // the browser profile can only be used by one window at a time
     const b = await GuardedBrowser.launch({
       profileDir: this.paths.profile, headless: false, allowedHosts: [prefs.basic.storeHost], userDriven: true,
@@ -245,22 +279,40 @@ export class GroceryService {
     return r;
   }
 
-  /** Saves today's record from the live cart, plus the agent's menu and notes. */
-  async saveHistory(input: { menu?: string; notes?: string }): Promise<{ json: string; md: string; record: HistoryRecord }> {
+  /**
+   * Saves today's record, plus the agent's menu and notes. The cart is read
+   * from the store, unless the agent passes the lines it read itself (`items`,
+   * and the `total` the site shows): that is for a store whose cart this
+   * software cannot open, and then no browser is started.
+   */
+  async saveHistory(
+    input: { menu?: string; notes?: string; items?: unknown; total?: unknown },
+  ): Promise<{ json: string; md: string; record: HistoryRecord }> {
     const prefs = await this.prefs();
-    const c = await this.cart();
-    const items: HistoryItem[] = c.lines.map((line) => ({
-      name: `${line.name}${line.size ? ` ${line.size}` : ''}`,
-      qty: line.qty,
-      price: line.lineTotal ?? 0,
-      category: line.section || undefined,
-      ref: line.ref,
-      addedByAgent: line.ref in c.addedThisRun,
-    }));
+    let items: HistoryItem[];
+    let total: number | null;
+    if (input.items !== undefined) {
+      items = readSuppliedItems(input.items);
+      if (input.total === undefined || input.total === null) total = null;
+      else if (typeof input.total === 'number' && Number.isFinite(input.total) && input.total >= 0 && input.total <= 100000) total = Math.round(input.total * 100) / 100;
+      else throw new Error('total 必须是购物车总价（欧元，数字）。');
+    } else {
+      if (input.total !== undefined) throw new Error('total 只能和 items 一起给：不给 items 时，购物车由软件自己读取。');
+      const c = await this.cart();
+      items = c.lines.map((line) => ({
+        name: `${line.name}${line.size ? ` ${line.size}` : ''}`,
+        qty: line.qty,
+        price: line.lineTotal ?? 0,
+        category: line.section || undefined,
+        ref: line.ref,
+        addedByAgent: line.ref in c.addedThisRun,
+      }));
+      total = c.total;
+    }
     const record: HistoryRecord = {
       date: today(),
       store: prefs.basic.storeHost,
-      total: c.total ?? items.reduce((s, i) => s + i.price, 0),
+      total: total ?? Math.round(items.reduce((s, i) => s + i.price, 0) * 100) / 100,
       items,
       essentials: detectEssentials(items.filter((i) => i.addedByAgent !== false).map((i) => i.name)),
       menu: input.menu,

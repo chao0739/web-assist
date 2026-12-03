@@ -67,4 +67,6 @@ test('cart lines and total', async (t) => {
     ref: 'C1868203', name: 'Poivrons prix bas', size: '2 pièces', unitPrice: '0,50 €/ pce', qty: 3, lineTotal: 2.97, section: 'Fruits, légumes',
   });
   assert.equal(c.lines[1].qty, 1);
+  assert.equal(c.lines[1].name, 'Carottes', 'promo flap is not part of the name');
+  assert.equal(c.lines[1].unitPrice, '1,25 €/ kg', 'unit price, not the promo flap in front of it');
 });

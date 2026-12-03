@@ -48,6 +48,33 @@ export function detectEssentials(names: string[]): string[] {
   return ESSENTIALS.filter((e) => names.some((n) => e.pattern.test(n))).map((e) => e.id);
 }
 
+/**
+ * Cart lines the agent read itself (a store whose cart this software cannot
+ * open), checked before they go into a record. `price` is the line total in euros.
+ */
+export function readSuppliedItems(input: unknown): HistoryItem[] {
+  if (!Array.isArray(input)) throw new Error('items 必须是一个列表：[{ name, qty, price }, …]。');
+  if (input.length > 300) throw new Error('items 太多了（最多 300 行）。');
+  return input.map((raw, i) => {
+    const where = `items 第 ${i + 1} 行`;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`${where}不是一个对象。`);
+    const r = raw as Record<string, unknown>;
+    const name = typeof r.name === 'string' ? r.name.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    if (!name) throw new Error(`${where}缺少商品名 name。`);
+    if (typeof r.qty !== 'number' || !Number.isInteger(r.qty) || r.qty < 1 || r.qty > 999) {
+      throw new Error(`${where}（${name}）的数量 qty 必须是 1 到 999 的整数。`);
+    }
+    if (typeof r.price !== 'number' || !Number.isFinite(r.price) || r.price < 0 || r.price > 10000) {
+      throw new Error(`${where}（${name}）的 price 必须是这一行的总价（欧元，数字）。`);
+    }
+    const item: HistoryItem = { name, qty: r.qty, price: Math.round(r.price * 100) / 100 };
+    if (typeof r.category === 'string' && r.category.trim()) item.category = r.category.trim().slice(0, 80);
+    if (typeof r.ref === 'string' && r.ref.trim()) item.ref = r.ref.trim().slice(0, 80);
+    if (typeof r.addedByAgent === 'boolean') item.addedByAgent = r.addedByAgent;
+    return item;
+  });
+}
+
 export async function loadHistory(dir: string, limit = 3): Promise<HistoryRecord[]> {
   let files: string[];
   try {

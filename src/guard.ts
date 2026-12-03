@@ -41,7 +41,7 @@ export function isForbiddenUrl(url: string): boolean {
 }
 
 const FORBIDDEN_CONTROL =
-  /(valider|commander|commande|payer|paiement|checkout|cr[ée]neau|confirmer|r[ée]server|souscri|abonne|s'abonner|accepter les (cgv|conditions)|vider mon panier|place order|pay now|subscribe)/i;
+  /(valider|commander|commande|payer|paiement|checkout|cr[ée]neau|confirmer|r[ée]server|souscri|abonne|s'abonner|accepter les (cgv|conditions)|vider mon panier|mettre de c[ôo]t[ée]|donner \d|faire un don|place order|pay now|subscribe)/i;
 
 /** Text or aria-label of a button/link the agent may never press. */
 export function isForbiddenControl(label: string): boolean {

@@ -24,14 +24,18 @@ test('cart page allowed, every later checkout step blocked', () => {
     'https://www.auchan.fr/choisir-creneau',
   ]) assert.equal(isForbiddenUrl(u), true, u);
   assert.equal(isForbiddenUrl('https://www.auchan.fr/carottes/pr-C1351964'), false);
+  assert.equal(isForbiddenUrl('https://www.carrefour.fr/s?q=lait'), false);
+  assert.equal(isForbiddenUrl('https://www.carrefour.fr/p/x-3276554163158'), false);
   assert.throws(() => assertNavigable('https://www.auchan.fr/checkout/payment', ['auchan.fr']), /结账/);
 });
 
 test('checkout-type buttons cannot be clicked', () => {
-  for (const label of ['Valider mon panier', 'Commander', 'Payer 92,50 €', 'Choisir un créneau', 'Confirmer la commande', "S'abonner à Auchan+", 'Vider mon panier']) {
+  for (const label of ['Valider mon panier', 'Commander', 'Payer 92,50 €', 'Choisir un créneau', 'Confirmer la commande', "S'abonner à Auchan+", 'Vider mon panier', 'Donner 1€ à Linkee', 'Mettre de côté', 'Valider ce code promo']) {
     assert.equal(isForbiddenControl(label), true, label);
   }
-  for (const label of ['Ajouter 1 quantité de Carottes 1 kg au panier', 'Enlever une quantité pour Poivrons prix bas', 'Supprimer ce produit du panier', 'Continuer sans accepter']) {
+  for (const label of ['Ajouter 1 quantité de Carottes 1 kg au panier', 'Enlever une quantité pour Poivrons prix bas', 'Supprimer ce produit du panier', 'Continuer sans accepter',
+    "Ajouter 1 Lait Demi-Écrémé CARREFOUR CLASSIC'", "Supprimer Lait Demi-Écrémé CARREFOUR CLASSIC' du panier", 'Ajouter au panier', 'Continuer mes achats',
+    'Montant du ou des paniers 1,43 € 1 articles', 'Fermer la fenêtre']) {
     assert.equal(isForbiddenControl(label), false, label);
   }
   assert.throws(() => assertClickable('Valider mon panier'), GuardError);

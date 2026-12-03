@@ -32,7 +32,7 @@ test('bundle serves MCP over stdio and stays up', async () => {
   );
   try {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 10);
+    assert.equal(tools.length, 11);
     const r = await client.callTool({ name: 'grocery_check_prefs', arguments: {} });
     const body = JSON.parse((r.content as { text: string }[])[0].text);
     assert.equal(body.ok, false, 'empty home has no preferences file');
